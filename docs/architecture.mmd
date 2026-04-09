@@ -1,0 +1,36 @@
+flowchart TD
+    A[Mock SMS or email notifications] --> B[Transaction Parser Tool]
+    B --> C[Expense Classifier Tool]
+    C --> D[Financial Analyzer Tool]
+    C --> E[Fraud Detection Tool]
+    F[User Goal Input] --> G[LangGraph Agent Brain]
+    H[SQLite Memory] --> G
+    D --> G
+    E --> I{Fraud risk detected?}
+    I -->|No| G
+    I -->|Yes| J[Recovery Route]
+    G --> K[Coach Summary Node]
+    J --> K
+    K --> L[Daily Budget]
+    K --> M[Weekly Insight]
+    K --> N[Savings Plan]
+    K --> O[Fraud Alert / Recovery Steps]
+    K --> P[Reasoning Log]
+    K --> Q[Confidence + Guardrails]
+
+    subgraph Brain
+        G
+        K
+    end
+
+    subgraph Tools
+        B
+        C
+        D
+        E
+        J
+    end
+
+    subgraph Memory
+        H
+    end

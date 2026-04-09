@@ -1,0 +1,7 @@
+[
+  { "type": "credit", "amount": 500, "source": "Uber" },
+  { "type": "debit", "amount": 120, "category": "fuel" },
+  { "type": "debit", "amount": 250, "category": "food" },
+  { "type": "credit", "amount": 1200, "source": "Grab rides" },
+  { "type": "debit", "amount": 420, "category": "maintenance" }
+]
