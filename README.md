@@ -1,3 +1,4 @@
+
 # Pulse: Grab x GXS Financial Wellness Agent
 
 ## One-Line Pitch
@@ -25,31 +26,113 @@ The prototype is designed to demonstrate an agentic system:
 ## Core Capabilities
 
 1. Smart Data Ingestion  
-The backend parses raw messages such as `Rs 500 credited from Uber` into structured transactions.
+The backend parses raw messages such as `SGD 58 credited from GrabFood deliveries` into structured transactions.
 
 2. Financial Understanding Engine  
 The agent computes income variability, expense categories, burn rate, savings projection, and gap to goal.
 
 3. Personalized Coaching  
-The system returns a daily budget, weekly insight, savings plan, and action steps tied to the user’s current objective.
+The system returns a daily budget, weekly insight, savings plan, and action steps tied to the user's current objective.
 
 4. Fraud Mitigation  
 The backend flags suspicious merchants and abnormal spend spikes, then routes into a recovery-first flow when needed.
 
 5. Goal-Based Behavior  
-The agent adjusts coaching against prompts such as `Save Rs 10,000 in 30 days without missing fuel or rent payments`.
+The agent adjusts coaching against prompts such as `Save SGD 1,500 in 30 days without missing fuel or rent payments`.
 
 6. Explainable Reasoning  
 Each run produces a reasoning log that shows how the agent moved from raw inputs to structured recommendations.
 
 ## Deliverables Coverage
 
-- Functional Prototype: Web dashboard with scenario switching, live inputs, goal editing, twist injection, coaching output, fraud routing, reasoning log, and run history
-- Agent Logic & Architecture Diagram: [docs/architecture.mmd](/c:/Users/vinod/OneDrive/Desktop/Grab/docs/architecture.mmd)
-- Reasoning Log: [docs/reasoning-log.md](/c:/Users/vinod/OneDrive/Desktop/Grab/docs/reasoning-log.md)
-- README Documentation: This file covers the problem, toolkit, assumptions, guardrails, and demo flow
+- Functional Prototype: A web demo with scenario switching, live inputs, goal editing, twist injection, coaching output, fraud routing, reasoning log, and run history. It accepts a high-level goal and executes a multi-step reasoning flow to produce the next action.
+- Agent Logic & Architecture Diagram: [docs/architecture.mmd](docs/architecture.mmd), showing the brain, tools, and memory layers.
+- Reasoning Log: [docs/reasoning-log.md](docs/reasoning-log.md), showing how the agent moved step by step from raw data to a recommendation.
+- README Documentation: This file covers the problem, toolkit, assumptions, guardrails, boundaries, demo flow, and beneficiary segments.
 
 ## Agent Architecture
+
+```mermaid
+flowchart LR
+    U[User Query / High-Level Goal]
+    S[Scenario Persona + Mock Messages]
+    T[Manual Ledger Updates / Twist Injection]
+
+    subgraph Brain["Brain: LangGraph Reasoning Engine"]
+        B1[Parse Messages Node]
+        B2[Load Memory Context Node]
+        B3[Analyze Finances Node]
+        B4[Fraud Detection Node]
+        D{Fraud risk detected?}
+        B5[Generate Coaching Node]
+        B6[Generate Recovery Plan Node]
+        B7[Generate Coach Summary Node]
+        B8[Attach Guardrails + Confidence]
+    end
+
+    subgraph Tools["Tools: Deterministic Financial Logic + Services"]
+        T1[Transaction Parser]
+        T2[Expense Classifier]
+        T3[Cashflow / Burn Rate Analyzer]
+        T4[Savings Goal Evaluator]
+        T5[Fraud Signal Detector]
+        T6[Recommendation Builder]
+        T7[Optional OpenRouter Summary]
+    end
+
+    subgraph Memory["Memory / State"]
+        M1[SQLite Recent Runs]
+        M2[SQLite Manual Transactions]
+        M3[Scenario State]
+    end
+
+    subgraph Outputs["Outputs"]
+        O1[Projected Savings]
+        O2[Daily Budget]
+        O3[Weekly Insight]
+        O4[Savings Plan]
+        O5[Fraud Alert / Recovery Steps]
+        O6[Reasoning Log]
+        O7[Guardrails + Confidence]
+    end
+
+    U --> B1
+    S --> B1
+    T --> B1
+
+    B1 --> T1
+    T1 --> T2
+    T2 --> B2
+    B2 --> M1
+    B2 --> M2
+    B2 --> M3
+    M1 --> B3
+    M2 --> B3
+    M3 --> B3
+
+    B3 --> T3
+    B3 --> T4
+    T3 --> B4
+    T4 --> B4
+    B4 --> T5
+    T5 --> D
+
+    D -->|No| B5
+    D -->|Yes| B6
+    B5 --> T6
+    B6 --> T6
+    T6 --> B7
+    B7 --> T7
+    T7 --> B8
+
+    B8 --> O1
+    B8 --> O2
+    B8 --> O3
+    B8 --> O4
+    B8 --> O5
+    B8 --> O6
+    B8 --> O7
+```
 
 ### Brain
 
@@ -100,13 +183,21 @@ parse_messages -> load_memory_context -> analyze_finances -> fraud_detection -> 
 - Persistence: SQLite
 - Optional future extension: scikit-learn for stronger fraud scoring
 
-## Assumptions
+## The Agent's Toolkit
+
+- Brain: LangGraph orchestrates the reasoning flow, routing between normal coaching and fraud-sensitive recovery paths.
+- Tools: Parser, expense classifier, financial analyzer, fraud detector, recommendation generator, and SQLite-backed ledger/history access.
+- Memory: SQLite stores recent runs and ledger state so the agent can compare current output with prior runs and surface momentum hints.
+- Interface: React + Vite powers the interactive demo for testing goals, inputs, and scenario twists in a self-contained environment.
+
+## Boundaries & Assumptions
 
 - All data is mock data only
 - No live Grab or GXS APIs are used
 - The prototype runs locally in a self-contained environment
 - The system is advisory only and does not execute real financial actions
 - Fraud detection is intentionally conservative for demo clarity
+- The submission prioritizes the agent's reasoning utility over pixel-perfect UI
 
 ## Guardrails
 
@@ -116,6 +207,17 @@ parse_messages -> load_memory_context -> analyze_finances -> fraud_detection -> 
 - The system never transfers money, blocks accounts, or contacts real users
 - Fraud alerts require human confirmation
 - A deterministic fallback remains available even without LLM credentials
+
+## Who Benefits And How
+
+1. Customers and end users  
+They receive proactive, personalized financial guidance instead of passive transaction history. The agent helps answer practical questions like whether they are on track for a goal, which spending category is creating pressure, and when fraud risk should override normal optimization.
+
+2. Underserved segments such as gig economy workers  
+They benefit from guidance built around irregular income, fragmented expense signals, and sudden shocks. Pulse is designed for riders, drivers, and delivery partners whose financial reality is often poorly served by standard banking flows.
+
+3. Financial service providers and innovators  
+They can use this pattern to build differentiated GenAI financial products that combine explainability, utility, and risk-aware recommendations, opening room for new segments and stronger customer engagement.
 
 ## Demo Flow
 
@@ -128,15 +230,17 @@ parse_messages -> load_memory_context -> analyze_finances -> fraud_detection -> 
 
 ## Project Structure
 
-- [frontend](/c:/Users/vinod/OneDrive/Desktop/Grab/frontend): React dashboard
-- [frontend/src/AgentApp.jsx](/c:/Users/vinod/OneDrive/Desktop/Grab/frontend/src/AgentApp.jsx): Main demo interface
-- [backend/app/main.py](/c:/Users/vinod/OneDrive/Desktop/Grab/backend/app/main.py): FastAPI entrypoint
-- [backend/app/graph.py](/c:/Users/vinod/OneDrive/Desktop/Grab/backend/app/graph.py): LangGraph workflow definition
-- [backend/app/agent_services.py](/c:/Users/vinod/OneDrive/Desktop/Grab/backend/app/agent_services.py): Parser, analysis, and fraud logic
-- [backend/app/openai_summary.py](/c:/Users/vinod/OneDrive/Desktop/Grab/backend/app/openai_summary.py): Optional OpenRouter-powered coach summary
-- [backend/mock_data/agent_sample_messages.txt](/c:/Users/vinod/OneDrive/Desktop/Grab/backend/mock_data/agent_sample_messages.txt): Demo input stream
-- [docs/architecture.mmd](/c:/Users/vinod/OneDrive/Desktop/Grab/docs/architecture.mmd): Submission architecture diagram
-- [docs/reasoning-log.md](/c:/Users/vinod/OneDrive/Desktop/Grab/docs/reasoning-log.md): Submission-ready reasoning log
+- [frontend](frontend): React dashboard
+- [frontend/src/features/agent](frontend/src/features/agent): Main agent UI feature, styles, and demo data
+- [frontend/src/shared/finance.js](frontend/src/shared/finance.js): Shared currency and goal utilities
+- [backend/app/main.py](backend/app/main.py): FastAPI entrypoint
+- [backend/app/core](backend/app/core): Shared request and response schemas
+- [backend/app/features/analysis](backend/app/features/analysis): Parsing, financial analysis, LangGraph flow, and optional LLM summary generation
+- [backend/app/features/ledger](backend/app/features/ledger): SQLite persistence and ledger mutation handling
+- [backend/app/features/scenarios](backend/app/features/scenarios): Scenario catalog and persona definitions
+- [backend/mock_data/agent_sample_messages.txt](backend/mock_data/agent_sample_messages.txt): Demo input stream
+- [docs/architecture.mmd](docs/architecture.mmd): Submission architecture diagram
+- [docs/reasoning-log.md](docs/reasoning-log.md): Submission-ready reasoning log
 
 ## Local Run
 
@@ -171,6 +275,8 @@ OPENROUTER_SITE_URL=http://localhost:8000
 OPENROUTER_APP_NAME=Pulse Financial Wellness Agent
 ```
 
+The backend seeds a small set of sample historical runs on first startup so the memory comparison and trend hints are visible immediately.
+
 ## Why This Stands Out
 
 - It addresses a real financial inclusion problem for gig workers
@@ -178,3 +284,4 @@ OPENROUTER_APP_NAME=Pulse Financial Wellness Agent
 - It demonstrates reasoning, routing, explainability, and guardrails
 - It is easy to demo with dynamic scenario changes
 - It is fully aligned with the hackathon constraints
+

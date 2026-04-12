@@ -1,10 +1,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import AgentApp from "./AgentApp";
-import "./styles.css";
+import App from "./App";
+import "./features/agent/styles.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <AgentApp />
+    <App />
   </React.StrictMode>
 );

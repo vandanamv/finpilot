@@ -1,7 +1,21 @@
 [
-  { "type": "credit", "amount": 500, "source": "Uber" },
-  { "type": "debit", "amount": 120, "category": "fuel" },
-  { "type": "debit", "amount": 250, "category": "food" },
-  { "type": "credit", "amount": 1200, "source": "Grab rides" },
-  { "type": "debit", "amount": 420, "category": "maintenance" }
+  { "type": "credit", "amount": 58, "source": "GrabFood breakfast deliveries" },
+  { "type": "credit", "amount": 62, "source": "GrabFood deliveries" },
+  { "type": "debit", "amount": 12, "category": "other" },
+  { "type": "debit", "amount": 18, "category": "fuel" },
+  { "type": "debit", "amount": 14, "category": "food" },
+  { "type": "credit", "amount": 86, "source": "GrabExpress" },
+  { "type": "debit", "amount": 11, "category": "other" },
+  { "type": "debit", "amount": 9, "category": "food" },
+  { "type": "debit", "amount": 28, "category": "maintenance" },
+  { "type": "credit", "amount": 64, "source": "Lunch-hour batch deliveries" },
+  { "type": "credit", "amount": 71, "source": "Weekend incentives" },
+  { "type": "debit", "amount": 20, "category": "fuel" },
+  { "type": "debit", "amount": 26, "category": "groceries" },
+  { "type": "debit", "amount": 15, "category": "food" },
+  { "type": "credit", "amount": 95, "source": "Rain-day incentive" },
+  { "type": "debit", "amount": 24, "category": "fuel" },
+  { "type": "credit", "amount": 73, "source": "Late-night deliveries" },
+  { "type": "debit", "amount": 8, "category": "food" },
+  { "type": "credit", "amount": 67, "source": "Stacked orders" }
 ]

@@ -13,6 +13,7 @@ except ImportError:  # pragma: no cover - optional dependency at runtime
 def generate_openai_coach_summary(
     *,
     goal: str,
+    user_query: str,
     summary: dict[str, Any],
     recommendation: dict[str, Any],
     memory: dict[str, Any],
@@ -29,14 +30,17 @@ def generate_openai_coach_summary(
     )
 
     system_prompt = (
-        "You are a financial wellness coaching assistant for gig workers. "
-        "Write a concise 2-3 sentence summary grounded only in the provided JSON. "
-        "Do not invent transactions, balances, or regulations. "
-        "If fraud_detected is true, prioritize wallet safety and calm recovery guidance. "
-        "Keep the tone supportive, practical, and specific."
+        "You are a finance expert assistant for gig workers. "
+        "Answer the user's finance question directly using only the provided JSON state. "
+        "Be practical across budgeting, cash flow, savings, spending pressure, goal tracking, volatility, and fraud situations. "
+        "Do not invent transactions, balances, policies, bank rules, legal claims, or regulations. "
+        "If the data is insufficient for part of the question, say that clearly and answer from what is known. "
+        "If fraud_detected is true, prioritize wallet safety and calm recovery guidance before optimization advice. "
+        "Write 3-5 concise sentences, grounded in the numbers, with a supportive expert tone."
     )
 
     payload = {
+        "user_query": user_query,
         "goal": goal,
         "fraud_detected": fraud_detected,
         "summary": summary,
@@ -60,7 +64,7 @@ def generate_openai_coach_summary(
             {
                 "role": "user",
                 "content": (
-                    "Generate the coaching summary from this state payload:\n"
+                    "Answer the finance question from this state payload:\n"
                     f"{json.dumps(payload, ensure_ascii=True)}"
                 ),
             },

@@ -4,7 +4,9 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .agent_services import (
+from ...core.schemas import ReasoningStep, Transaction
+from .openai_summary import generate_openai_coach_summary
+from .services import (
     analyze_transactions,
     build_action_steps,
     build_fraud_alert,
@@ -14,13 +16,14 @@ from .agent_services import (
     extract_goal_amount,
     parse_transaction,
 )
-from .openai_summary import generate_openai_coach_summary
-from .schemas import ReasoningStep, Transaction
 
 
 class AgentState(TypedDict, total=False):
+    scenario_id: str
+    currency: str
     goal: str
     raw_messages: list[str]
+    user_query: str
     memory_context: list[dict]
     parsed_transactions: list[Transaction]
     summary: dict
@@ -29,10 +32,12 @@ class AgentState(TypedDict, total=False):
     reasoning_log: list[ReasoningStep]
     memory: dict
     guardrails: dict
+    analysis_method: str
+    llm_used: bool
 
 
 def parse_messages_node(state: AgentState) -> AgentState:
-    transactions = [parse_transaction(message) for message in state["raw_messages"]]
+    transactions = [parse_transaction(message, state["currency"]) for message in state["raw_messages"]]
     return {
         "parsed_transactions": transactions,
         "reasoning_log": [
@@ -63,7 +68,7 @@ def memory_context_node(state: AgentState) -> AgentState:
 
 def analyze_finances_node(state: AgentState) -> AgentState:
     transactions = state["parsed_transactions"]
-    summary, recommendation, generated_log = analyze_transactions(transactions, state["goal"])
+    summary, recommendation, generated_log = analyze_transactions(transactions, state["goal"], state["currency"])
     category_steps = [step for step in generated_log if step.step != "Step 1"]
     return {
         "summary": summary,
@@ -76,7 +81,7 @@ def fraud_detection_node(state: AgentState) -> AgentState:
     transactions = state["parsed_transactions"]
     suspicious_transactions = [
         transaction for transaction in transactions
-        if transaction.suspicious or detect_fraud_signal(transaction.amount, transaction.raw.lower())
+        if transaction.suspicious or detect_fraud_signal(transaction.amount, transaction.raw.lower(), transaction.currency)
     ]
     fraud_summary = {
         "count": len(suspicious_transactions),
@@ -94,15 +99,16 @@ def coaching_node(state: AgentState) -> AgentState:
     summary = dict(state["summary"])
     recommendation = dict(state["recommendation"])
     fraud_summary = state["fraud_summary"]
-    goal_amount = extract_goal_amount(state["goal"])
+    goal_amount = extract_goal_amount(state["goal"], state["currency"])
     suspicious_transactions = fraud_summary["transactions"]
 
     recommendation["weekly_insight"] = build_weekly_insight(
         sum(item.amount for item in state["parsed_transactions"] if item.category == "fuel"),
         summary["total_expenses"],
         goal_amount,
+        state["currency"],
     )
-    recommendation["savings_plan"] = build_savings_plan(summary["savings_gap"], goal_amount)
+    recommendation["savings_plan"] = build_savings_plan(summary["savings_gap"], goal_amount, state["currency"])
     recommendation["fraud_alert"] = build_fraud_alert(suspicious_transactions)
     recommendation["action_steps"] = build_action_steps(summary["savings_gap"], suspicious_transactions)
 
@@ -133,15 +139,16 @@ def recovery_node(state: AgentState) -> AgentState:
     recommendation = dict(state["recommendation"])
     fraud_summary = state["fraud_summary"]
     suspicious_transactions = fraud_summary["transactions"]
-    goal_amount = extract_goal_amount(state["goal"])
+    goal_amount = extract_goal_amount(state["goal"], state["currency"])
+    currency = state["currency"]
 
     summary["high_risk"] = True
     recommendation["daily_budget"] = round(max(recommendation["daily_budget"] * 0.85, 0), 2)
     recommendation["weekly_insight"] = (
-        f"Fraud risk has priority. Freeze risky payment methods first, then preserve only essential spend while you protect your Rs {goal_amount:,.0f} goal."
+        f"Fraud risk has priority. Freeze risky payment methods first, then preserve only essential spend while you protect your {currency} {goal_amount:,.0f} goal."
     )
     recommendation["savings_plan"] = (
-        f"Temporarily move to a protection-first plan: verify suspicious transactions, preserve cash, and resume progress toward Rs {goal_amount:,.0f} once the wallet is safe."
+        f"Temporarily move to a protection-first plan: verify suspicious transactions, preserve cash, and resume progress toward {currency} {goal_amount:,.0f} once the wallet is safe."
     )
     recommendation["fraud_alert"] = build_fraud_alert(suspicious_transactions)
     recommendation["action_steps"] = [
@@ -176,6 +183,7 @@ def coach_summary_node(state: AgentState) -> AgentState:
     try:
         openai_summary = generate_openai_coach_summary(
             goal=state["goal"],
+            user_query=state["user_query"],
             summary=summary,
             recommendation=recommendation,
             memory=memory,
@@ -191,8 +199,11 @@ def coach_summary_node(state: AgentState) -> AgentState:
 
     if openai_summary:
         recommendation["coach_summary"] = openai_summary["text"]
+        recommendation["expert_answer"] = openai_summary["text"]
         recommendation["coach_summary_source"] = openai_summary.get("provider", "openrouter")
         recommendation["coach_summary_model"] = openai_summary["model"]
+        analysis_method = "hybrid_structured_plus_llm_wording"
+        llm_used = True
         reasoning_log.append(
             ReasoningStep(
                 step="Summary",
@@ -202,11 +213,15 @@ def coach_summary_node(state: AgentState) -> AgentState:
     else:
         recommendation["coach_summary"] = build_coach_summary(
             goal=state["goal"],
+            user_query=state["user_query"],
             summary=summary,
             recommendation=recommendation,
             memory=memory,
         )
+        recommendation["expert_answer"] = recommendation["coach_summary"]
         recommendation["coach_summary_source"] = "deterministic"
+        analysis_method = "deterministic"
+        llm_used = False
         reasoning_log.append(
             ReasoningStep(
                 step="Summary",
@@ -217,6 +232,8 @@ def coach_summary_node(state: AgentState) -> AgentState:
     return {
         "recommendation": recommendation,
         "reasoning_log": reasoning_log,
+        "analysis_method": analysis_method,
+        "llm_used": llm_used,
     }
 
 
@@ -237,6 +254,14 @@ def guardrails_node(state: AgentState) -> AgentState:
     guardrails = {
         "confidence_score": confidence_score,
         "confidence_label": confidence_label,
+        "analysis_method": state.get("analysis_method", "deterministic"),
+        "llm_used": bool(state.get("llm_used")),
+        "deterministic_basis": [
+            "scenario transaction parsing",
+            "cash ledger balance injection",
+            "goal amount extraction",
+            "fraud keyword and threshold checks",
+        ],
         "rule_based_inputs": [
             "transaction parsing",
             "expense categorization",
@@ -297,12 +322,16 @@ def build_trend_hint(memory_context: list[dict]) -> str:
     return "Recent history suggests the next recommendation can compare against prior savings projections."
 
 
-def build_coach_summary(goal: str, summary: dict, recommendation: dict, memory: dict) -> str:
-    goal_amount = extract_goal_amount(goal)
+def build_coach_summary(goal: str, user_query: str, summary: dict, recommendation: dict, memory: dict) -> str:
+    currency = summary.get("currency", "SGD")
+    goal_amount = extract_goal_amount(goal, currency)
     savings_projection = summary["savings_projection"]
     gap = summary["savings_gap"]
     fraud_alert = recommendation.get("fraud_alert")
     recent_runs = memory.get("recent_runs", [])
+    daily_budget = recommendation.get("daily_budget", 0)
+    weekly_insight = recommendation.get("weekly_insight", "")
+    savings_plan = recommendation.get("savings_plan", "")
 
     memory_phrase = ""
     if recent_runs:
@@ -314,19 +343,21 @@ def build_coach_summary(goal: str, summary: dict, recommendation: dict, memory: 
 
     if fraud_alert:
         return (
-            f"I shifted into protection mode because suspicious activity was detected. "
-            f"Your immediate priority is securing the wallet while preserving enough cash to continue toward the Rs {goal_amount:,.0f} target."
+            "The highest-priority answer is that suspicious activity was detected, so move into protection mode first. "
+            f"Freeze the payment instrument, verify the merchant, and preserve cash for essentials while protecting progress toward the {currency} {goal_amount:,.0f} target. "
+            f"{recommendation.get('fraud_alert')}"
             f"{memory_phrase}"
         )
 
     if gap > 0:
         return (
-            f"You are currently projected to save Rs {savings_projection:,.0f}, which is short of the Rs {goal_amount:,.0f} goal. "
-            f"The plan focuses on tightening the daily budget and reducing the biggest spend drivers first."
+            f"You are projected to save {currency} {savings_projection:,.0f}, which is {currency} {gap:,.0f} short of the {currency} {goal_amount:,.0f} goal. "
+            f"A practical next move is to hold daily variable spending near {currency} {daily_budget:,.0f}. {weekly_insight} {savings_plan}"
             f"{memory_phrase}"
         )
 
     return (
-        f"You are on track for the Rs {goal_amount:,.0f} goal, so the agent is reinforcing the current spending pattern and protecting your buffer."
+        f"You are on track for the {currency} {goal_amount:,.0f} goal with projected savings of {currency} {savings_projection:,.0f}. "
+        f"The best next step is to keep spending disciplined around the current daily budget of {currency} {daily_budget:,.0f} and preserve the surplus as a buffer."
         f"{memory_phrase}"
     )

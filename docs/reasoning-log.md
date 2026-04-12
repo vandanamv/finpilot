@@ -1,49 +1,54 @@
 # Sample Reasoning Log
 
+## Purpose
+
+This document shows a submission-ready example of how Pulse reasons through a user goal using mock financial data, deterministic analysis, memory context, and guardrails.
+
 ## Scenario
 
-Persona: Arjun the Rider  
-Goal: Save Rs 10,000 in 30 days without missing fuel or rent payments.
+Persona: Farid the Rider  
+Goal: Save SGD 1,500 in 30 days without missing fuel or rent payments.  
+User question: Am I on track to hit my savings goal this month?
 
 ## Input Snapshot
 
-- Rs 500 credited from Uber
-- Rs 120 spent on fuel
-- Rs 250 spent on food delivery
-- Rs 800 credited from Grab rides
-- Rs 95 spent on tea and snacks
-- Rs 400 spent on vehicle maintenance
-- Rs 650 credited from Gojek
-- Rs 180 spent on fuel
-- Rs 300 spent on groceries
-- Rs 1,200 credited from weekend incentives
+- SGD 58 credited from breakfast-hour GrabFood deliveries
+- SGD 62 credited from GrabFood deliveries
+- SGD 12 spent on mobile data top-up
+- SGD 18 spent on fuel
+- SGD 14 spent on food
+- SGD 86 credited from GrabExpress
+- SGD 11 spent on parking
+- SGD 9 spent on tea and snacks
+- SGD 64 credited from lunch-hour batch deliveries
+- SGD 71 credited from weekend incentives
+- Manual ledger update: SGD 25 spent on emergency bike repair
 
-## Agent Reasoning Trace
+## Reasoning Trace
 
-1. Step 1: Parsed 10 raw notifications into structured credit and debit transactions.
-2. Step 2: Classified debit events into fuel, food, groceries, and maintenance categories.
-3. Step 3: Calculated total income of Rs 3,150 and total expenses of Rs 1,345.
-4. Step 4: Estimated burn rate, savings projection, and income variability from the structured transaction stream.
-5. Step 5: Identified fuel and vehicle-related spend as the main controllable pressure on the 30-day savings goal.
-6. Step 6: Compared current projected savings against the Rs 10,000 target and detected a shortfall risk.
-7. Step 7: Generated a tighter daily budget and a savings plan that redirects future credits toward the goal.
-8. Step 8: Checked for suspicious merchants and abnormal transaction spikes before finalizing the recommendation.
-9. Step 9: Attached guardrails, confidence, and memory context from recent runs to explain the recommendation.
-10. Step 10: Produced a final coach summary describing the most important action for the user.
+1. Step 1: Parsed the raw scenario feed and manual ledger updates into structured credit and debit transactions.
+2. Step 2: Classified debit events into categories such as fuel, food, maintenance, utilities, and other operational spend.
+3. Step 3: Aggregated total income, total expenses, burn rate, cash on hand, and projected savings.
+4. Step 4: Compared the projected savings against the active goal to measure the savings gap.
+5. Step 5: Evaluated which expense categories were exerting the most pressure on the goal trajectory.
+6. Step 6: Measured income variability across recent credit events to understand volatility risk.
+7. Step 7: Checked for suspicious transactions or abnormal patterns before deciding whether to stay in coaching mode or switch to recovery mode.
+8. Step 8: Loaded recent run history from SQLite to add memory context and compare current momentum against earlier projections.
+9. Step 9: Generated practical recommendations including daily budget guidance, a weekly insight, and a savings plan.
+10. Step 10: Attached confidence and guardrail metadata, then produced the final coach summary for the user interface.
 
 ## Sample Agent Output
 
-- Daily budget: Reduce flexible daily spend to protect the savings target.
-- Weekly insight: Fuel and related transport spend are rising faster than food or grocery spend.
-- Savings plan: Redirect a fixed share of large payout days into savings before discretionary spend happens.
-- Fraud state: No suspicious merchant detected in this run.
+- Projected savings: Positive, but still below the active goal target.
+- Daily budget: Tighten flexible spend to preserve more of each payout day.
+- Weekly insight: Fuel and rider-related operating costs are the main controllable pressure in this scenario.
+- Savings plan: Move a fixed amount from larger credit days into savings before discretionary spending begins.
+- Fraud state: No suspicious merchant or abnormal spike was strong enough to trigger recovery mode in this run.
 
-## Why This Matters
+## What The Agent Demonstrated
 
-This log shows that Pulse is not just calculating totals. It is:
-
-- understanding user intent
-- analyzing structured financial behavior
-- checking fraud risk
-- adapting recommendations to goal pressure
-- explaining its decision path in a submission-ready way
+- Goal-driven reasoning instead of simple transaction display
+- Structured financial analysis grounded in deterministic logic
+- Memory-aware comparison using prior runs stored in SQLite
+- Fraud-aware routing that can override normal optimization when risk is high
+- Explainable outputs that show how the recommendation was produced
